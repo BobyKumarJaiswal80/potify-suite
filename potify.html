@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Potify — Open Music Player</title>
+  <style>
+    :root { --bg:#121212; --side:#000; --card:#181818; --hover:#282828; --green:#1db954; --text:#fff; --muted:#a7a7a7; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:system-ui,-apple-system,sans-serif; }
+    body { background:var(--bg); color:var(--text); height:100vh; display:grid; grid-template-columns:240px 1fr; grid-template-rows:1fr 90px; overflow:hidden; }
+    aside { background:var(--side); padding:18px; display:flex; flex-direction:column; gap:18px; overflow-y:auto; }
+    .logo { display:flex; align-items:center; justify-content:space-between; font-weight:800; font-size:1.3rem; color:var(--green); }
+    .logo a { color:var(--muted); font-size:0.78rem; text-decoration:none; font-weight:500; }
+    .nav-btn { width:100%; text-align:left; background:none; border:none; color:var(--muted); padding:8px 10px; border-radius:6px; cursor:pointer; font-size:0.92rem; }
+    .nav-btn:hover, .nav-btn.active { background:#1f1f1f; color:var(--text); font-weight:600; }
+    .pl-box { border-top:1px solid #222; padding-top:14px; display:flex; flex-direction:column; gap:8px; }
+    .pl-form { display:flex; gap:6px; }
+    .pl-form input { flex:1; background:#1f1f1f; border:1px solid #333; border-radius:6px; padding:6px 8px; color:#fff; font-size:0.85rem; }
+    .btn { background:var(--green); color:#000; border:none; border-radius:99px; padding:7px 14px; font-weight:700; cursor:pointer; font-size:0.82rem; }
+    .btn-ghost { background:#242424; color:#fff; border:1px solid #3a3a3a; border-radius:99px; padding:7px 14px; cursor:pointer; font-size:0.82rem; }
+    main { padding:24px 28px; overflow-y:auto; background:linear-gradient(180deg,#1e3226 0%,var(--bg) 260px); }
+    .topbar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:22px; }
+    .search { background:#242424; border:1px solid #333; color:#fff; padding:10px 14px; border-radius:99px; width:280px; max-width:100%; }
+    h1 { font-size:1.55rem; margin-bottom:14px; }
+    .track-list { display:flex; flex-direction:column; gap:8px; }
+    .track { display:grid; grid-template-columns:42px 1fr 120px 62px 130px; align-items:center; gap:12px; background:var(--card); padding:10px 14px; border-radius:8px; transition:0.15s; }
+    .track:hover { background:var(--hover); }
+    .track.active { border:1px solid var(--green); }
+    .art { width:40px; height:40px; border-radius:6px; background:linear-gradient(135deg,#1db954,#0d4a26); display:grid; place-items:center; font-weight:800; color:#000; cursor:pointer; }
+    .t-title { font-weight:600; font-size:0.95rem; cursor:pointer; }
+    .t-meta { font-size:0.78rem; color:var(--muted); margin-top:2px; }
+    .t-tag { font-size:0.75rem; color:var(--muted); }
+    select.pl-sel { background:#111; color:#fff; border:1px solid #333; border-radius:6px; padding:4px; font-size:0.76rem; max-width:125px; }
+    footer.player { grid-column:1 / -1; background:#181818; border-top:1px solid #282828; display:grid; grid-template-columns:1fr 1.6fr 1fr; align-items:center; gap:16px; padding:0 20px; }
+    .np-title { font-weight:700; font-size:0.92rem; }
+    .np-sub { font-size:0.75rem; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px; }
+    .controls { display:flex; flex-direction:column; align-items:center; gap:6px; }
+    .ctrl-btns { display:flex; align-items:center; gap:16px; }
+    .icon-btn { background:none; border:none; color:#fff; font-size:1.15rem; cursor:pointer; }
+    .play-main { width:36px; height:36px; border-radius:50%; background:#fff; color:#000; font-size:1rem; display:grid; place-items:center; border:none; cursor:pointer; font-weight:800; }
+    .bar-row { display:flex; align-items:center; gap:8px; width:100%; max-width:440px; font-size:0.74rem; color:var(--muted); }
+    input[type=range] { accent-color:var(--green); cursor:pointer; }
+    .bar-row input { flex:1; }
+    .vol-row { display:flex; justify-content:flex-end; align-items:center; gap:8px; font-size:0.85rem; }
+    @media(max-width:780px){
+      body { grid-template-columns:1fr; grid-template-rows:auto 1fr 100px; }
+      aside { flex-direction:row; flex-wrap:wrap; max-height:140px; }
+      .track { grid-template-columns:40px 1fr 54px; }
+      .t-tag, .pl-sel { display:none; }
+      footer.player { grid-template-columns:1fr 1fr; }
+      .vol-row { display:none; }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="logo"><span>♪ Potify</span><a href="index.html">← Hub</a></div>
+    <button class="nav-btn active" id="navAll">All Songs</button>
+    <div class="pl-box">
+      <div style="font-size:0.76rem;color:#888;text-transform:uppercase;letter-spacing:1px;">Playlists (Saved Locally)</div>
+      <div class="pl-form">
+        <input id="plInput" type="text" placeholder="New playlist…" />
+        <button class="btn" id="plCreateBtn">+</button>
+      </div>
+      <div id="plNav"></div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <input class="search" id="searchInput" type="search" placeholder="Search song, artist, or mood…" />
+      <div>
+        <label class="btn-ghost" for="filePicker">+ Load Local MP3s</label>
+        <input id="filePicker" type="file" accept="audio/*" multiple hidden />
+      </div>
+    </div>
+    <h1 id="viewTitle">All Songs</h1>
+    <div class="track-list" id="trackList"></div>
+  </main>
+
+  <footer class="player">
+    <div>
+      <div class="np-title" id="npTitle">Select a track</div>
+      <div class="np-sub" id="npSub">Zero login • Demo audio + CC-BY MP3s</div>
+    </div>
+    <div class="controls">
+      <div class="ctrl-btns">
+        <button class="icon-btn" id="prevBtn" title="Previous">⏮</button>
+        <button class="play-main" id="playBtn" title="Play/Pause">▶</button>
+        <button class="icon-btn" id="nextBtn" title="Next">⏭</button>
+      </div>
+      <div class="bar-row">
+        <span id="curTime">0:00</span>
+        <input type="range" id="seekBar" min="0" max="100" value="0" />
+        <span id="durTime">0:00</span>
+      </div>
+    </div>
+    <div class="vol-row">
+      <span></span>
+      <input type="range" id="volBar" min="0" max="1" step="0.01" value="0.7" />
+    </div>
+  </footer>
+
+  <script>
+    // Add legal CC-BY / CC0 MP3 files into /songs/ and register them right below!
+    // Example:
+    // { id:'mp3-1', title:'Evening Acoustic', artist:'Artist Name', license:'CC-BY 4.0', mood:'Chill', duration:125, type:'mp3', src:'songs/evening.mp3' }
+    const tracks = [
+      { id:'demo-1', title:'Midnight Lo-Fi Sketch', artist:'Potify Built-in Synth', license:'Generated Live (Free)', mood:'Chill', duration:60, type:'synth', chords:[[261.6,329.6,392,493.9],[220,261.6,329.6,392],[174.6,220,261.6,329.6],[196,246.9,293.7,329.6]], tempoMs:2400 },
+      { id:'demo-2', title:'Morning Breeze Pad', artist:'Potify Built-in Synth', license:'Generated Live (Free)', mood:'Focus', duration:60, type:'synth', chords:[[293.7,370,440,554.4],[246.9,293.7,370,440],[196,246.9,293.7,370],[220,277.2,329.6,440]], tempoMs:2200 },
+      { id:'demo-3', title:'Deep Study Pulse', artist:'Potify Built-in Synth', license:'Generated Live (Free)', mood:'Study', duration:60, type:'synth', chords:[[220,261.6,329.6],[174.6,220,261.6],[196,246.9,293.7],[164.8,196,246.9]], tempoMs:1800 },
+      { id:'mp3-1', title:'Starting Out Waltz Vivace', artist:'Kevin MacLeod (incompetech.com)', license:'CC-BY 4.0 (creativecommons.org/licenses/by/4.0/)', mood:'Contemporary', duration:175, type:'mp3', src:'songs/Starting Out Waltz Vivace.mp3' },
+      { id:'mp3-2', title:'Mesmerizing Galaxy Loop', artist:'Kevin MacLeod (incompetech.com)', license:'CC-BY 4.0 (creativecommons.org/licenses/by/4.0/)', mood:'Ambient', duration:0, type:'mp3', src:'songs/Mesmerizing Galaxy Loop.mp3' },
+      { id:'mp3-3', title:'The Britons', artist:'Kevin MacLeod (incompetech.com)', license:'CC-BY 4.0 (creativecommons.org/licenses/by/4.0/)', mood:'Soundtrack', duration:307, type:'mp3', src:'songs/The Britons.mp3' }
+    ];
+
+    const STORAGE_KEY = 'potify_playlists_v1';
+    let playlists = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{"Favourites":["demo-1"]}');
+    let activeView = 'ALL'; // 'ALL' or playlist name
+    let currentTrack = null;
+    let isPlaying = false;
+    let volume = 0.7;
+
+    // Audio engines
+    const audioEl = new Audio();
+    let audioCtx = null, synthGain = null, synthTimer = null, clockTimer = null;
+    let synthPos = 0, chordStep = 0;
+
+    function fmt(sec) {
+      sec = Math.max(0, Math.floor(sec || 0));
+      return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+    }
+
+    function savePlaylists() { localStorage.setItem(STORAGE_KEY, JSON.stringify(playlists)); }
+
+    function stopSynth() {
+      if (synthTimer) { clearInterval(synthTimer); synthTimer = null; }
+      if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+    }
+
+    function stopAll() {
+      audioEl.pause();
+      stopSynth();
+      isPlaying = false;
+      document.getElementById('playBtn').textContent = '▶';
+    }
+
+    function triggerChord(freqs) {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        synthGain = audioCtx.createGain();
+        synthGain.gain.value = volume * 0.25;
+        synthGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      freqs.forEach(f => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        const lp = audioCtx.createBiquadFilter();
+        osc.type = 'triangle';
+        osc.frequency.value = f;
+        lp.type = 'lowpass';
+        lp.frequency.value = 950;
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.18, now + 0.18);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 2.2);
+        osc.connect(lp); lp.connect(g); g.connect(synthGain);
+        osc.start(now); osc.stop(now + 2.3);
+      });
+    }
+
+    function playTrack(track, startAt = 0) {
+      stopAll();
+      currentTrack = track;
+      document.getElementById('npTitle').textContent = track.title;
+      document.getElementById('npSub').textContent = `${track.artist} • ${track.license}`;
+      isPlaying = true;
+      document.getElementById('playBtn').textContent = '⏸';
+
+      if (track.type === 'synth') {
+        synthPos = startAt;
+        chordStep = 0;
+        document.getElementById('durTime').textContent = fmt(track.duration);
+        triggerChord(track.chords[0]);
+        synthTimer = setInterval(() => {
+          chordStep = (chordStep + 1) % track.chords.length;
+          triggerChord(track.chords[chordStep]);
+        }, track.tempoMs);
+        clockTimer = setInterval(() => {
+          synthPos += 0.5;
+          if (synthPos >= track.duration) { nextTrack(); return; }
+          updateBar(synthPos, track.duration);
+        }, 500);
+      } else {
+        audioEl.src = track.src;
+        audioEl.volume = volume;
+        audioEl.currentTime = startAt;
+        audioEl.play().catch(() => {});
+      }
+      renderTracks();
+    }
+
+    function updateBar(cur, dur) {
+      document.getElementById('curTime').textContent = fmt(cur);
+      document.getElementById('durTime').textContent = fmt(dur);
+      document.getElementById('seekBar').value = dur ? (cur / dur) * 100 : 0;
+    }
+
+    audioEl.addEventListener('timeupdate', () => {
+      if (currentTrack && currentTrack.type !== 'synth') updateBar(audioEl.currentTime, audioEl.duration);
+    });
+    audioEl.addEventListener('ended', nextTrack);
+
+    function visibleTracks() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      let list = activeView === 'ALL'
+        ? tracks
+        : tracks.filter(t => (playlists[activeView] || []).includes(t.id));
+      if (q) list = list.filter(t => (t.title + t.artist + t.mood).toLowerCase().includes(q));
+      return list;
+    }
+
+    function nextTrack() {
+      const list = visibleTracks();
+      if (!list.length) return;
+      const idx = list.findIndex(t => currentTrack && t.id === currentTrack.id);
+      playTrack(list[(idx + 1) % list.length]);
+    }
+    function prevTrack() {
+      const list = visibleTracks();
+      if (!list.length) return;
+      const idx = list.findIndex(t => currentTrack && t.id === currentTrack.id);
+      playTrack(list[(idx - 1 + list.length) % list.length]);
+    }
+
+    document.getElementById('playBtn').onclick = () => {
+      if (!currentTrack) { const list = visibleTracks(); if (list[0]) playTrack(list[0]); return; }
+      if (isPlaying) { stopAll(); }
+      else { playTrack(currentTrack, currentTrack.type === 'synth' ? synthPos : audioEl.currentTime); }
+    };
+    document.getElementById('nextBtn').onclick = nextTrack;
+    document.getElementById('prevBtn').onclick = prevTrack;
+
+    document.getElementById('seekBar').oninput = (e) => {
+      if (!currentTrack) return;
+      const pct = Number(e.target.value) / 100;
+      if (currentTrack.type === 'synth') { synthPos = pct * currentTrack.duration; updateBar(synthPos, currentTrack.duration); }
+      else if (audioEl.duration) { audioEl.currentTime = pct * audioEl.duration; }
+    };
+
+    document.getElementById('volBar').oninput = (e) => {
+      volume = Number(e.target.value);
+      audioEl.volume = volume;
+      if (synthGain) synthGain.gain.value = volume * 0.25;
+    };
+
+    // Load local MP3s straight from your computer (works only during current session)
+    document.getElementById('filePicker').onchange = (e) => {
+      Array.from(e.target.files).forEach((file, i) => {
+        tracks.push({
+          id: 'local-' + Date.now() + '-' + i,
+          title: file.name.replace(/\.[^/.]+$/, ''),
+          artist: 'Local File',
+          license: 'Your device',
+          mood: 'Local',
+          duration: 0,
+          type: 'blob',
+          src: URL.createObjectURL(file)
+        });
+      });
+      renderTracks();
+    };
+
+    document.getElementById('plCreateBtn').onclick = () => {
+      const name = document.getElementById('plInput').value.trim();
+      if (!name || playlists[name]) return;
+      playlists[name] = [];
+      savePlaylists();
+      document.getElementById('plInput').value = '';
+      renderPlaylists();
+      renderTracks();
+    };
+
+    document.getElementById('navAll').onclick = () => { activeView = 'ALL'; renderPlaylists(); renderTracks(); };
+    document.getElementById('searchInput').oninput = renderTracks;
+
+    function renderPlaylists() {
+      document.getElementById('navAll').classList.toggle('active', activeView === 'ALL');
+      const box = document.getElementById('plNav');
+      box.innerHTML = '';
+      Object.keys(playlists).forEach(name => {
+        const b = document.createElement('button');
+        b.className = 'nav-btn' + (activeView === name ? ' active' : '');
+        b.textContent = ` ${name}`;
+        b.onclick = () => { activeView = name; renderPlaylists(); renderTracks(); };
+        box.appendChild(b);
+      });
+    }
+
+    function renderTracks() {
+      document.getElementById('viewTitle').textContent = activeView === 'ALL' ? 'All Songs' : activeView;
+      const listEl = document.getElementById('trackList');
+      listEl.innerHTML = '';
+      const list = visibleTracks();
+      if (!list.length) {
+        const empty = document.createElement('p');
+        empty.style.color = '#888';
+        empty.textContent = 'No songs match this view yet. Add a song using the dropdown on All Songs!';
+        listEl.appendChild(empty);
+        return;
+      }
+      list.forEach((t, idx) => {
+        const row = document.createElement('div');
+        row.className = 'track' + (currentTrack && currentTrack.id === t.id ? ' active' : '');
+
+        const art = document.createElement('div');
+        art.className = 'art';
+        art.textContent = (currentTrack && currentTrack.id === t.id && isPlaying) ? '⏸' : '▶';
+        art.onclick = () => playTrack(t);
+
+        const info = document.createElement('div');
+        const title = document.createElement('div');
+        title.className = 't-title';
+        title.textContent = t.title;
+        title.onclick = () => playTrack(t);
+        const meta = document.createElement('div');
+        meta.className = 't-meta';
+        meta.textContent = `${t.artist} • ${t.license}`;
+        info.append(title, meta);
+
+        const tag = document.createElement('div');
+        tag.className = 't-tag';
+        tag.textContent = t.mood;
+
+        const dur = document.createElement('div');
+        dur.className = 't-tag';
+        dur.textContent = t.duration ? fmt(t.duration) : 'MP3';
+
+        const sel = document.createElement('select');
+        sel.className = 'pl-sel';
+        const defOpt = document.createElement('option');
+        defOpt.value = '';
+        defOpt.textContent = '+ Playlist';
+        sel.appendChild(defOpt);
+        Object.keys(playlists).forEach(pl => {
+          const o = document.createElement('option');
+          o.value = pl;
+          o.textContent = playlists[pl].includes(t.id) ? `✓ ${pl}` : pl;
+          sel.appendChild(o);
+        });
+        sel.onchange = () => {
+          const pl = sel.value;
+          if (!pl) return;
+          if (!playlists[pl].includes(t.id)) playlists[pl].push(t.id);
+          savePlaylists();
+          renderTracks();
+        };
+
+        row.append(art, info, tag, dur, sel);
+        listEl.appendChild(row);
+      });
+    }
+
+    renderPlaylists();
+    renderTracks();
+  </script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mood Discovery Board — Potify Suite</title>
+  <style>
+    :root { --bg:#121216; --card:#1b1b22; --accent:#1db954; --text:#fff; --muted:#a8a8b8; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:system-ui,-apple-system,sans-serif; }
+    body { background:var(--bg); color:var(--text); min-height:100vh; padding:28px 18px; }
+    .wrap { max-width:960px; margin:0 auto; }
+    header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+    header a { color:var(--muted); text-decoration:none; font-size:0.9rem; }
+    .embed-box { background:var(--card); border:1px solid #2b2b36; border-radius:14px; padding:18px; margin-bottom:22px; }
+    .embed-row { display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; }
+    .embed-row input { flex:1; min-width:240px; background:#111115; border:1px solid #353545; border-radius:8px; padding:10px 12px; color:#fff; }
+    .btn { background:var(--accent); color:#000; border:none; border-radius:99px; padding:9px 18px; font-weight:700; cursor:pointer; }
+    .chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+    .chip { background:#23232c; color:var(--muted); border:1px solid #323240; border-radius:99px; padding:7px 14px; cursor:pointer; font-size:0.86rem; }
+    .chip.active { background:var(--accent); color:#000; border-color:var(--accent); font-weight:700; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
+    .card { background:var(--card); border:1px solid #292933; border-radius:14px; padding:20px; display:flex; flex-direction:column; gap:10px; }
+    .badge { display:inline-block; background:#272734; color:var(--accent); padding:3px 9px; border-radius:99px; font-size:0.74rem; font-weight:700; margin-right:6px; }
+    .trivia { color:var(--muted); font-size:0.88rem; line-height:1.45; flex:1; }
+    #playerSlot { margin-top:14px; }
+    #playerSlot iframe { border-radius:12px; border:0; width:100%; min-width:280px; }
+    .hint { color:#888; font-size:0.8rem; margin-top:8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Mood Discovery Board</h1>
+      <a href="index.html">← Back to Hub</a>
+    </header>
+
+    <div class="embed-box">
+      <div style="font-weight:700;">Load Any Official Spotify or YouTube Embed</div>
+      <div class="embed-row">
+        <input id="embedInput" type="url" placeholder="Paste open.spotify.com/track/... or youtube.com/watch?v=..." />
+        <button class="btn" id="loadEmbedBtn">Load Embed</button>
+      </div>
+      <div class="hint" id="embedMsg">Official embeds keep playback legal via Spotify / YouTube directly—no login needed on your site.</div>
+      <div id="playerSlot"></div>
+    </div>
+
+    <div class="chips" id="chips"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <script>
+    const moods = ['All', 'Focus', 'Chill', 'Energetic', 'Night'];
+    const cards = [
+      { title:'Deep Focus Flow', mood:'Focus', bpm:'75–85 BPM', era:'Modern Instrumental', trivia:'Instrumental beats without lyrics help keep working memory free during reading and problem solving.', chord:[220,261.6,329.6,392] },
+      { title:'Rainy Lo-Fi', mood:'Chill', bpm:'70–82 BPM', era:'2010s–2020s', trivia:'Lo-fi hip-hop intentionally keeps mild tape wobble and warm low-pass filtering to sound cosy.', chord:[174.6,220,261.6,329.6] },
+      { title:'Morning Energy', mood:'Energetic', bpm:'120–128 BPM', era:'Pop / Electronic', trivia:'Upbeat four-on-the-floor dance tracks often sit right around 120–128 BPM to match brisk movement.', chord:[261.6,329.6,392,523.3] },
+      { title:'Late Night Jazz', mood:'Night', bpm:'60–76 BPM', era:'Classic / Contemporary', trivia:'Major-7th and minor-9th chords give slow jazz progressions their relaxed late-night texture.', chord:[196,246.9,293.7,370] },
+      { title:'Classical Study', mood:'Focus', bpm:'60–72 BPM', era:'Baroque / Romantic', trivia:'Slow chamber pieces with steady phrasing pair well with maths, statistics, and long writing sessions.', chord:[293.7,349.2,440,523.3] },
+      { title:'Synthwave Drive', mood:'Night', bpm:'100–118 BPM', era:'1980s Revival', trivia:'Warm analogue-style sawtooth pads and steady arpeggios define the retro neon night aesthetic.', chord:[164.8,196,246.9,329.6] }
+    ];
+
+    let selectedMood = 'All';
+    let audioCtx = null;
+
+    function previewVibe(freqs) {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      audioCtx.resume();
+      const t = audioCtx.currentTime;
+      freqs.forEach((f, i) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain(), lp = audioCtx.createBiquadFilter();
+        o.type = 'triangle'; o.frequency.value = f;
+        lp.type = 'lowpass'; lp.frequency.value = 1100;
+        g.gain.setValueAtTime(0.001, t + i*0.08);
+        g.gain.linearRampToValueAtTime(0.14, t + i*0.08 + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 1.8);
+        o.connect(lp); lp.connect(g); g.connect(audioCtx.destination);
+        o.start(t + i*0.08); o.stop(t + 1.9);
+      });
+    }
+
+    function parseEmbed(raw) {
+      try {
+        const url = new URL(raw.trim());
+        // Spotify: track / album / playlist / episode
+        if (url.hostname.includes('open.spotify.com')) {
+          const m = url.pathname.match(/\/(track|album|playlist|episode)\/([A-Za-z0-9]+)/);
+          if (m) {
+            const type = m[1], id = m[2];
+            return { src: `https://open.spotify.com/embed/${type}/${id}`, height: (type === 'playlist' || type === 'album') ? 352 : 152, label: `Spotify ${type}` };
+          }
+        }
+        // YouTube privacy-enhanced embed
+        let ytId = '';
+        if (url.hostname.includes('youtu.be')) ytId = url.pathname.slice(1).split('/')[0];
+        else if (url.hostname.includes('youtube.com')) ytId = url.searchParams.get('v') || '';
+        if (/^[A-Za-z0-9_-]{11}$/.test(ytId)) {
+          return { src: `https://www.youtube-nocookie.com/embed/${ytId}`, height: 315, label: 'YouTube Video (Privacy-Enhanced)' };
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    document.getElementById('loadEmbedBtn').onclick = () => {
+      const info = parseEmbed(document.getElementById('embedInput').value);
+      const slot = document.getElementById('playerSlot');
+      const msg = document.getElementById('embedMsg');
+      slot.innerHTML = '';
+      if (!info) {
+        msg.textContent = 'Please paste a valid Spotify track/album/playlist URL or YouTube watch URL.';
+        return;
+      }
+      msg.textContent = `Loaded official ${info.label} embed.`;
+      const iframe = document.createElement('iframe');
+      iframe.src = info.src;
+      iframe.height = info.height;
+      iframe.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+      iframe.loading = 'lazy';
+      slot.appendChild(iframe);
+    };
+
+    function render() {
+      const chips = document.getElementById('chips'); chips.innerHTML = '';
+      moods.forEach(m => {
+        const b = document.createElement('button');
+        b.className = 'chip' + (selectedMood === m ? ' active' : '');
+        b.textContent = m;
+        b.onclick = () => { selectedMood = m; render(); };
+        chips.appendChild(b);
+      });
+
+      const grid = document.getElementById('grid'); grid.innerHTML = '';
+      cards.filter(c => selectedMood === 'All' || c.mood === selectedMood).forEach(c => {
+        const el = document.createElement('div'); el.className = 'card';
+        el.innerHTML = `<div><span class="badge">${c.mood}</span><span class="badge">${c.bpm}</span></div>
+          <h2>${c.title}</h2>
+          <div style="font-size:0.78rem;color:#888;">${c.era}</div>
+          <p class="trivia">${c.trivia}</p>`;
+        const btn = document.createElement('button'); btn.className = 'btn'; btn.textContent = '♪ Preview Chord Vibe';
+        btn.onclick = () => previewVibe(c.chord);
+        el.appendChild(btn);
+        grid.appendChild(el);
+      });
+    }
+    render();
+  </script>
+</body>
+</html>

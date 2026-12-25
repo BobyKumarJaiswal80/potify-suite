@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Beat Maker & Mini Piano — Potify Suite</title>
+  <style>
+    :root { --bg:#111115; --card:#1b1b22; --accent:#1db954; --beat:#ff9f43; --text:#fff; --muted:#9da0b3; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:system-ui,-apple-system,sans-serif; }
+    body { background:var(--bg); color:var(--text); min-height:100vh; padding:26px 16px; }
+    .wrap { max-width:960px; margin:0 auto; }
+    header { display:flex; justify-content:space-between; align-items:center; margin-bottom:22px; }
+    header a { color:var(--muted); text-decoration:none; font-size:0.9rem; }
+    .panel { background:var(--card); border:1px solid #2b2b38; border-radius:14px; padding:20px; margin-bottom:22px; overflow-x:auto; }
+    .toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:16px; }
+    .btn { background:var(--accent); color:#000; border:none; border-radius:99px; padding:8px 16px; font-weight:700; cursor:pointer; }
+    .btn-ghost { background:#272733; color:#fff; border:1px solid #3c3c4f; border-radius:99px; padding:8px 14px; cursor:pointer; font-size:0.85rem; }
+    .seq { display:flex; flex-direction:column; gap:8px; min-width:640px; }
+    .seq-row { display:grid; grid-template-columns:76px repeat(16,1fr); gap:5px; align-items:center; }
+    .row-lbl { font-size:0.85rem; font-weight:700; color:var(--muted); }
+    .pad { height:36px; border-radius:6px; border:1px solid #323244; background:#23232e; cursor:pointer; transition:0.08s; }
+    .pad.on { background:var(--accent); border-color:var(--accent); }
+    .pad.playhead { outline:2px solid var(--beat); outline-offset:1px; }
+    .pad.group-alt:not(.on) { background:#292936; }
+    .piano { position:relative; display:flex; height:170px; max-width:560px; user-select:none; margin-top:12px; }
+    .key-w { flex:1; background:#f8f8f8; color:#222; border:1px solid #999; border-radius:0 0 6px 6px; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; padding-bottom:10px; font-size:0.78rem; font-weight:700; cursor:pointer; }
+    .key-w.active { background:#c6f5d5; }
+    .key-b { position:absolute; width:8.5%; height:105px; background:#18181f; color:#bbb; border-radius:0 0 5px 5px; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; padding-bottom:8px; font-size:0.68rem; cursor:pointer; z-index:2; transform:translateX(-50%); }
+    .key-b.active { background:var(--accent); color:#000; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Beat Maker & Mini Piano</h1>
+      <a href="index.html">← Back to Hub</a>
+    </header>
+
+    <div class="panel">
+      <div class="toolbar">
+        <button class="btn" id="playBtn">▶ Play Loop</button>
+        <button class="btn-ghost" id="presetBtn">Load Hip-Hop Beat</button>
+        <button class="btn-ghost" id="clearBtn">Clear</button>
+        <label style="font-size:0.88rem;color:#ccc;display:flex;align-items:center;gap:8px;">
+          BPM: <b id="bpmVal">100</b>
+          <input type="range" id="bpmSlider" min="60" max="180" value="100" />
+        </label>
+      </div>
+      <div class="seq" id="seq"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Mini Piano (Click or press A–K & W,E,T,Y,U)</h2>
+      <div class="piano" id="piano"></div>
+    </div>
+  </div>
+
+  <script>
+    let ctx = null;
+    function getCtx() {
+      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    }
+
+    function noiseBuf(c) {
+      const b = c.createBuffer(1, c.sampleRate * 0.25, c.sampleRate);
+      const d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      return b;
+    }
+
+    const drums = {
+      Kick: (c) => {
+        const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+        o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+        g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.24);
+      },
+      Snare: (c) => {
+        const t = c.currentTime, s = c.createBufferSource(); s.buffer = noiseBuf(c);
+        const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1000;
+        const g = c.createGain(); g.gain.setValueAtTime(0.55, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+        s.connect(f); f.connect(g); g.connect(c.destination); s.start(t);
+        const o = c.createOscillator(), og = c.createGain();
+        o.type = 'triangle'; o.frequency.value = 180;
+        og.gain.setValueAtTime(0.35, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+        o.connect(og); og.connect(c.destination); o.start(t); o.stop(t + 0.1);
+      },
+      'Hi-Hat': (c) => {
+        const t = c.currentTime, s = c.createBufferSource(); s.buffer = noiseBuf(c);
+        const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000;
+        const g = c.createGain(); g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+        s.connect(f); f.connect(g); g.connect(c.destination); s.start(t);
+      },
+      Clap: (c) => {
+        const t = c.currentTime;
+        [0, 0.012, 0.024].forEach(delay => {
+          const s = c.createBufferSource(); s.buffer = noiseBuf(c);
+          const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500;
+          const g = c.createGain(); g.gain.setValueAtTime(0.32, t + delay); g.gain.exponentialRampToValueAtTime(0.001, t + delay + 0.09);
+          s.connect(f); f.connect(g); g.connect(c.destination); s.start(t + delay);
+        });
+      }
+    };
+
+    const rowNames = Object.keys(drums);
+    const grid = rowNames.map(() => Array(16).fill(false));
+    const padEls = [];
+
+    const seqEl = document.getElementById('seq');
+    rowNames.forEach((name, r) => {
+      const row = document.createElement('div'); row.className = 'seq-row';
+      const lbl = document.createElement('div'); lbl.className = 'row-lbl'; lbl.textContent = name;
+      row.appendChild(lbl);
+      padEls[r] = [];
+      for (let c = 0; c < 16; c++) {
+        const p = document.createElement('button');
+        p.className = 'pad' + (Math.floor(c / 4) % 2 ? ' group-alt' : '');
+        p.onclick = () => { grid[r][c] = !grid[r][c]; p.classList.toggle('on', grid[r][c]); };
+        row.appendChild(p);
+        padEls[r][c] = p;
+      }
+      seqEl.appendChild(row);
+    });
+
+    function loadPreset() {
+      const pattern = {
+        Kick:     [0, 6, 8, 10],
+        Snare:    [4, 12],
+        'Hi-Hat': [0, 2, 4, 6, 8, 10, 12, 14],
+        Clap:     [12]
+      };
+      rowNames.forEach((n, r) => {
+        for (let c = 0; c < 16; c++) {
+          grid[r][c] = (pattern[n] || []).includes(c);
+          padEls[r][c].classList.toggle('on', grid[r][c]);
+        }
+      });
+    }
+    loadPreset();
+
+    let playing = false, step = 0, timer = null, bpm = 100;
+    function tick() {
+      const c = getCtx();
+      document.querySelectorAll('.pad.playhead').forEach(el => el.classList.remove('playhead'));
+      rowNames.forEach((name, r) => {
+        padEls[r][step].classList.add('playhead');
+        if (grid[r][step]) drums[name](c);
+      });
+      step = (step + 1) % 16;
+    }
+    function startTimer() {
+      if (timer) clearInterval(timer);
+      timer = setInterval(tick, (60 / bpm / 4) * 1000);
+    }
+
+    document.getElementById('playBtn').onclick = () => {
+      playing = !playing;
+      document.getElementById('playBtn').textContent = playing ? '⏹ Stop Loop' : '▶ Play Loop';
+      if (playing) { step = 0; getCtx(); startTimer(); }
+      else { clearInterval(timer); timer = null; document.querySelectorAll('.pad.playhead').forEach(el => el.classList.remove('playhead')); }
+    };
+    document.getElementById('bpmSlider').oninput = (e) => {
+      bpm = Number(e.target.value);
+      document.getElementById('bpmVal').textContent = bpm;
+      if (playing) startTimer();
+    };
+    document.getElementById('presetBtn').onclick = loadPreset;
+    document.getElementById('clearBtn').onclick = () => {
+      rowNames.forEach((_, r) => { for (let c = 0; c < 16; c++) { grid[r][c] = false; padEls[r][c].classList.remove('on'); } });
+    };
+
+    // Mini Piano (C4 to C5)
+    const whiteKeys = [
+      { n:'C4', f:261.63, k:'a' }, { n:'D4', f:293.66, k:'s' }, { n:'E4', f:329.63, k:'d' },
+      { n:'F4', f:349.23, k:'f' }, { n:'G4', f:392.00, k:'g' }, { n:'A4', f:440.00, k:'h' },
+      { n:'B4', f:493.88, k:'j' }, { n:'C5', f:523.25, k:'k' }
+    ];
+    const blackKeys = [
+      { n:'C#', f:277.18, k:'w', pos:12.5 }, { n:'D#', f:311.13, k:'e', pos:25 },
+      { n:'F#', f:369.99, k:'t', pos:50 },   { n:'G#', f:415.30, k:'y', pos:62.5 },
+      { n:'A#', f:466.16, k:'u', pos:75 }
+    ];
+
+    const pianoEl = document.getElementById('piano');
+    const keyMap = {};
+    function playNote(item, el) {
+      const c = getCtx(), t = c.currentTime;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'triangle'; o.frequency.value = item.f;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.32, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.75);
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.8);
+      el.classList.add('active');
+      setTimeout(() => el.classList.remove('active'), 180);
+    }
+
+    whiteKeys.forEach(item => {
+      const el = document.createElement('div'); el.className = 'key-w';
+      el.innerHTML = `<span>${item.n}</span><span style="color:#888;font-size:0.65rem">${item.k.toUpperCase()}</span>`;
+      el.onmousedown = () => playNote(item, el);
+      pianoEl.appendChild(el);
+      keyMap[item.k] = { item, el };
+    });
+    blackKeys.forEach(item => {
+      const el = document.createElement('div'); el.className = 'key-b'; el.style.left = item.pos + '%';
+      el.textContent = item.k.toUpperCase();
+      el.onmousedown = (e) => { e.stopPropagation(); playNote(item, el); };
+      pianoEl.appendChild(el);
+      keyMap[item.k] = { item, el };
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      const hit = keyMap[e.key.toLowerCase()];
+      if (hit) playNote(hit.item, hit.el);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Potify Suite — Open Music Lab</title>
+  <style>
+    :root { --bg:#121212; --card:#1b1b1b; --hover:#262626; --green:#1db954; --text:#fff; --muted:#b3b3b3; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:system-ui,-apple-system,sans-serif; }
+    body { background:radial-gradient(circle at top,#1a2e22 0%,var(--bg) 55%); color:var(--text); min-height:100vh; padding:48px 20px; }
+    .wrap { max-width:980px; margin:0 auto; }
+    .brand { display:flex; align-items:center; gap:12px; font-size:2rem; font-weight:800; margin-bottom:10px; }
+    .dot { width:34px; height:34px; border-radius:50%; background:var(--green); color:#000; display:grid; place-items:center; font-size:1.1rem; }
+    p.lead { color:var(--muted); max-width:600px; margin-bottom:36px; line-height:1.5; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:18px; }
+    a.card { display:block; text-decoration:none; color:var(--text); background:var(--card); border:1px solid #2b2b2b; border-radius:14px; padding:24px; transition:0.2s; }
+    a.card:hover { background:var(--hover); border-color:var(--green); transform:translateY(-3px); }
+    .tag { display:inline-block; font-size:0.72rem; font-weight:700; color:#000; background:var(--green); padding:3px 9px; border-radius:99px; margin-bottom:14px; }
+    h2 { font-size:1.2rem; margin-bottom:8px; }
+    a.card p { font-size:0.9rem; color:var(--muted); line-height:1.45; }
+    footer { margin-top:42px; color:#777; font-size:0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand"><span class="dot">♪</span> Potify Suite</div>
+    <p class="lead">Four zero-login music web apps built with plain HTML, CSS, and JavaScript. No accounts, no backend—just click and play.</p>
+    <div class="grid">
+      <a class="card" href="potify.html">
+        <span class="tag">APP 01</span>
+        <h2>Potify Player</h2>
+        <p>Spotify-style dark UI with search, volume, progress bar, local MP3 loader, built-in demo audio, and saved playlists.</p>
+      </a>
+      <a class="card" href="lofi.html">
+        <span class="tag">APP 02</span>
+        <h2>Lo-Fi Focus Mixer</h2>
+        <p>Mix rain, wind, campfire, café hum, and soft chords with volume sliders and a built-in Pomodoro timer.</p>
+      </a>
+      <a class="card" href="beats.html">
+        <span class="tag">APP 03</span>
+        <h2>Beat Maker & Piano</h2>
+        <p>16-step drum sequencer with BPM control plus a playable 1-octave keyboard powered by the Web Audio API.</p>
+      </a>
+      <a class="card" href="mood.html">
+        <span class="tag">APP 04</span>
+        <h2>Mood Discovery Board</h2>
+        <p>Filter music vibes by mood and tempo, read quick trivia, and load official Spotify or YouTube embeds legally.</p>
+      </a>
+    </div>
+    <footer>Built by Boby Kumar Jaiswal • Zero-login HTML, CSS &amp; JS • Sample tracks: Kevin MacLeod (incompetech.com), CC-BY 4.0</footer>
+  </div>
+</body>
+</html>
